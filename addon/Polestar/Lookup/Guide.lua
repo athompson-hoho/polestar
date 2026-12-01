@@ -812,8 +812,30 @@ local function questStep(q, from, isTarget, opts)
 				if o.map and o.x and o.y then s = o end
 				made[#made + 1] = madeLine(o.id, name)
 			end
-			goals[#goals + 1] = spawnSpots(at(itemFrom({ t = "collect", item = o.id, itemName = name,
-				quest = q.id, oi = oi, count = count, title = q.title, group = eliteGroup(dropper) or eliteMark(o) }, o.id), s), spawns)
+			-- `useItem` and `reagent` (Codex, from our public mechanics): the
+			-- item is made by using another where it is placed, and that use
+			-- spends what the step gathers first (#4351: the Skeleton Key Mold
+			-- forges the Unfinished Skeleton Key at Fire Plume Ridge's lava
+			-- lake and uses up 2 Thorium Bars no objective names). The bars get
+			-- a line of their own before the trip, with where they come from
+			-- (madeLine) when no NPC gives them; the objective is the mold's use
+			-- there. The gather's `spentBy` closes it with that use, so the bars
+			-- the forging took never send the player back for more.
+			local use = type(o.useItem) == "number" and o.useItem > 0 and o.useItem or nil
+			local r = use and type(o.reagent) == "table" and type(o.reagent.item) == "number" and o.reagent or nil
+			if r then
+				local from = r.npc and C.Npc(r.npc)
+				local rName = (C.Name("item", r.item)) or itemName(r.item)
+				local gather = { t = "collect", item = r.item, itemName = rName, count = r.count or 1, spentBy = use,
+					npc = from and r.npc or nil, npcName = from and from.name or nil }
+				goals[#goals + 1] = spawnSpots(at(gather, from and Lookup.Nearest(from.spawns, here, direct)), from and from.spawns)
+				if not from then made[#made + 1] = madeLine(r.item, rName) end
+				goals[#goals + 1] = spawnSpots(at({ t = "use", item = use, itemName = itemName(use), quest = q.id, oi = oi,
+					count = count, title = q.title, group = eliteGroup(dropper) or eliteMark(o) }, s), spawns)
+			else
+				goals[#goals + 1] = spawnSpots(at(itemFrom({ t = "collect", item = o.id, itemName = name,
+					quest = q.id, oi = oi, count = count, title = q.title, group = eliteGroup(dropper) or eliteMark(o) }, o.id), s), spawns)
+			end
 		elseif o.type == "talk" and o.id then
 			-- Speak to an NPC (Hidden Enemies: Neeru Fireblade): the engine counts it by the
 			-- quest's objective line, so it holds the step until done.

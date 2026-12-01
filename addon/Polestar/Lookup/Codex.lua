@@ -448,17 +448,20 @@ local function decodeQuest(group, id, s)
 			local o = rec.objectives[#rec.objectives]
 			if o then o.tame = true end
 		elseif lead == "a" then
-			-- The kill or event objective before it is done by using this item
-			-- (the Codex build's useItem: on the NPC, #2468; at the event's
-			-- place, #4270: the Pile of Pylon Parts at each pylon): a<item>.
+			-- The kill, event or item objective before it is done by using this
+			-- item (the Codex build's useItem: on the NPC, #2468; at the event's
+			-- place, #4270: the Pile of Pylon Parts at each pylon; the item made
+			-- by it, #4351: the Skeleton Key Mold forges the Unfinished Skeleton
+			-- Key): a<item>.
 			local o = rec.objectives[#rec.objectives]
 			if o then o.useItem = tonumber(sub(f, 2)) end
 		elseif lead == "j" then
 			-- What that use spends, gathered before it (the Codex build's
 			-- reagent, #4270: four Coalesced Mana Crystals from the Unstable
-			-- Mana Rifts for each pylon): j<item>,<count>,<npc>.
+			-- Mana Rifts for each pylon): j<item>,<count>,<npc>; j<item>,<count>
+			-- when no NPC gives it (#4351: Fire Plume Forged's 2 Thorium Bars).
 			local o = rec.objectives[#rec.objectives]
-			local _, _, item, count, npc = find(f, "^j(%d+),(%d+),(%d+)$")
+			local _, _, item, count, npc = find(f, "^j(%d+),(%d+),?(%d*)$")
 			if o and item then o.reagent = { item = tonumber(item), count = tonumber(count), npc = tonumber(npc) } end
 		elseif lead == "m" then
 			-- The kill objective before it is of a target this item calls up

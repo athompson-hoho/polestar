@@ -430,7 +430,11 @@ fn finalize_sources(cands: &[&Cand], npc_level: &dyn Fn(&V) -> Option<(f64, f64)
 	kept
 }
 
-fn objective_of(o: &V, escort: bool, tame: bool, use_item: Option<f64>, summon_item: Option<(f64, Vec<f64>)>, made_from: &[f64], reagent: Option<[f64; 3]>) -> V {
+/// What a use spends, gathered before it: (the item, the count, the NPC it is gathered from: none for an item bought
+/// or made, #4351's Thorium Bars).
+type Reagent = (f64, f64, Option<f64>);
+
+fn objective_of(o: &V, escort: bool, tame: bool, use_item: Option<f64>, summon_item: Option<(f64, Vec<f64>)>, made_from: &[f64], reagent: Option<Reagent>) -> V {
 	let out = Obj::new();
 	out.set("type", o.get("type"));
 	let nn = |v: V| if v.is_nullish() { V::Null } else { v };
@@ -439,17 +443,18 @@ fn objective_of(o: &V, escort: bool, tame: bool, use_item: Option<f64>, summon_i
 	out.set("text", nn(o.get("text")));
 	if tame && o.get("type").as_str() == Some("kill") {
 		out.set("tame", true);
-	} else if matches!(o.get("type").as_str(), Some("kill" | "event")) {
+	} else if matches!(o.get("type").as_str(), Some("kill" | "event" | "item")) {
 		if let Some(item) = use_item {
 			out.set("useItem", item);
 		}
 	}
-	// What that use spends, gathered before it (event_use, #4270): { item, count, npc }.
-	if let Some([item, count, npc]) = reagent.filter(|_| use_item.is_some() && o.get("type").as_str() == Some("event")) {
+	// What that use spends, gathered before it (event_use, #4270; item_use, #4351): { item, count, npc }, npc null
+	// for an item bought or made.
+	if let Some((item, count, npc)) = reagent.filter(|_| use_item.is_some() && matches!(o.get("type").as_str(), Some("event" | "item"))) {
 		let r = Obj::new();
 		r.set("item", item);
 		r.set("count", count);
-		r.set("npc", npc);
+		r.set("npc", npc.map_or(V::Null, V::from));
 		out.set("reagent", V::Obj(r));
 	}
 	// The item that calls its target up (summon_item_for, #2326): the Screecher Spirit rises from a dead Vale
@@ -524,7 +529,7 @@ fn public_timed(public: &V, quest_id: f64) -> bool {
 /// data/mechanics-public.json's `collect` step that names the NPC, the item and the count, followed in step order by
 /// the `use-item` step with no target whose item spends them -> (the item used, [the item gathered, the count, the
 /// NPC]). None without that pair: the objectives' lines then say nothing more than before.
-fn event_use(public: &V, quest_id: f64) -> Option<(f64, [f64; 3])> {
+fn event_use(public: &V, quest_id: f64) -> Option<(f64, Reagent)> {
 	let mut steps = mechanics_entry(public, quest_id).get("steps").items();
 	steps.sort_by(|a, b| ord(a.get("n").num() - b.get("n").num()));
 	steps.windows(2).find_map(|w| {
@@ -533,7 +538,24 @@ fn event_use(public: &V, quest_id: f64) -> Option<(f64, [f64; 3])> {
 		if gather.get("action").as_str() != Some("collect") || from.get("type").as_str() != Some("npc") || used.get("action").as_str() != Some("use-item") || used.get("target").truthy() {
 			return None;
 		}
-		Some((whole_id(&used.get("item"))?, [whole_id(&gather.get("item"))?, whole_id(&gather.get("count"))?, whole_id(&from.get("id"))?]))
+		Some((whole_id(&used.get("item"))?, (whole_id(&gather.get("item"))?, whole_id(&gather.get("count"))?, Some(whole_id(&from.get("id"))?))))
+	})
+}
+
+/// What a quest's item objectives are made with, and what that spends (#4351: Fire Plume Forged's Unfinished
+/// Skeleton Key, forged by using the Skeleton Key Mold at Fire Plume Ridge's lava lake, which uses up 2 Thorium Bars
+/// no objective names): data/mechanics-public.json's `collect` step with no target that names the item and the count
+/// (bought or made, from no NPC), followed in step order by the `use-item` step with no target whose item spends
+/// them -> (the item used, (the item gathered, the count, no NPC)). None without that pair.
+fn item_use(public: &V, quest_id: f64) -> Option<(f64, Reagent)> {
+	let mut steps = mechanics_entry(public, quest_id).get("steps").items();
+	steps.sort_by(|a, b| ord(a.get("n").num() - b.get("n").num()));
+	steps.windows(2).find_map(|w| {
+		let (gather, used) = (&w[0], &w[1]);
+		if gather.get("action").as_str() != Some("collect") || gather.get("target").truthy() || used.get("action").as_str() != Some("use-item") || used.get("target").truthy() {
+			return None;
+		}
+		Some((whole_id(&used.get("item"))?, (whole_id(&gather.get("item"))?, whole_id(&gather.get("count"))?, None)))
 	})
 }
 
@@ -2310,7 +2332,10 @@ pub fn merge_codex(inputs: &Inputs) -> Merged {
 				.map(|o| {
 					let kill = !tame && o.get("type").as_str() == Some("kill");
 					let event = o.get("type").as_str() == Some("event");
-					let spend = if event { event_use(&inputs.mechanics_public, idf) } else { None };
+					// An item objective made by a use that spends what it gathers (#4351); not the item used or gathered.
+					let item = o.get("type").as_str() == Some("item");
+					let made = if item { item_use(&inputs.mechanics_public, idf).filter(|(used, (gathered, _, _))| ![Some(*used), Some(*gathered)].contains(&int(&o.get("id")))) } else { None };
+					let spend = if event { event_use(&inputs.mechanics_public, idf) } else { made };
 					let use_item = if kill { use_item_on(&inputs.mechanics, idf, int(&o.get("id"))) } else { spend.map(|s| s.0) };
 					let summon_item = if kill { summon_item_for(&inputs.mechanics, idf, int(&o.get("id"))) } else { None };
 					let made_from = if o.get("type").as_str() == Some("item") { made_from_items(&inputs.mechanics, &q, int(&o.get("id"))) } else { Vec::new() };
@@ -2915,6 +2940,26 @@ mod tests {
 			assert_eq!([r.get("item").num(), r.get("count").num(), r.get("npc").num()], [255667.0, 4.0, 264149.0], "four Coalesced Mana Crystals from the rifts");
 		}
 		assert!(o.at(0).get("useItem").is_nullish() && o.at(0).get("reagent").is_nullish(), "the Sieve is only collected");
+	}
+
+	// #4351 (Aireil): Lookup's step for Fire Plume Forged named the 2 Thorium Bars only in its note, though the Skeleton
+	// Key Mold's forging at the lava lake uses them up and no objective names them. The shipped public mechanics'
+	// gather step (the bars, from no NPC) and the mold's use after it make the Unfinished Skeleton Key's item objective
+	// a use of the mold that spends two bars, for both sides' quests.
+	#[test]
+	fn fire_plume_forged_key_is_a_use_of_the_mold_that_spends_two_thorium_bars_from_the_shipped_public_mechanics_4351() {
+		let public = include_str!("../../../../../data/mechanics-public.json");
+		for id in ["5801", "5802"] {
+			let quests = format!(r#"{{ "{id}": {{ "id": {id}, "title": "Fire Plume Forged", "objectives": [{{ "type": "item", "id": 14645, "count": 1, "text": "Unfinished Skeleton Key" }}] }} }}"#);
+			let mut i = inputs(&quests, public);
+			i.mechanics_public = parse_json(public).unwrap();
+			let codex = merge_codex(&i);
+			let o = codex.quests.get(id).get("objectives").at(0);
+			assert_eq!(o.get("useItem").num(), 14644.0, "quest {id}: the Skeleton Key Mold forges the key");
+			let r = o.get("reagent");
+			assert_eq!([r.get("item").num(), r.get("count").num()], [12359.0, 2.0], "quest {id}: two Thorium Bars");
+			assert!(r.get("npc").is_nullish(), "quest {id}: no NPC gives the bars");
+		}
 	}
 
 	// #4046 (Soffish): Get the Scoop's "Plucky" Johnson is a chicken until a /beckon turns him human, and Lookup's

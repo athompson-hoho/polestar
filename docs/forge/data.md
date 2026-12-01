@@ -631,7 +631,11 @@ The steps' `fact`s, in step order, are the quest's `how` in the Codex (the note 
 pair of steps is read for its ids too: a `collect` step with an NPC `target`, an `item` and a `count`,
 followed by a `use-item` step with no target, makes each of the quest's event objectives a use of the
 second step's item, with the gather before it (Powering the Pylons, 96018: four Coalesced Mana
-Crystals from the Unstable Mana Rifts before each pylon, then the Pile of Pylon Parts at it).
+Crystals from the Unstable Mana Rifts before each pylon, then the Pile of Pylon Parts at it). A
+`collect` step with no target, an `item` and a `count`, followed by such a `use-item` step, makes
+each of the quest's item objectives a use of that item, with the gather before it and no NPC to
+gather it from (Fire Plume Forged, 5801 and 5802: 2 Thorium Bars before the Skeleton Key Mold forges
+the key at the lava lake).
 
 Hand-checked fixes that win over every layer and always drive the route live in
 `forever-db/corrections/mechanics.json`, by quest id, each with its `source` and `note`: `params`

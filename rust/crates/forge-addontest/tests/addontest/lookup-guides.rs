@@ -160,6 +160,19 @@ fn ctx() -> Ctx {
 			{ "type": "event", "count": 1, "text": "Western pylon repaired", "map": home, "x": 40, "y": 40, "f": "e", "useItem": 8024, "reagent": reagent },
 			{ "type": "event", "count": 1, "text": "Eastern pylon repaired", "map": home, "x": 70, "y": 30, "f": "e", "useItem": 8024, "reagent": reagent }
 		], "pre": [], "preAny": [], "zone": home, "rewards": [], "choices": [] });
+	// #4351: Fire Plume Forged's shape: the item objective (the key) is made by using the mold at a placed object,
+	// and that use spends two bars no NPC gives (the Codex's reagent with no npc), made by a profession.
+	codex["objects"]["6011"] = json!({ "id": 6011, "name": "Lava Lake", "spawns": [{ "map": home, "x": 65, "y": 70, "f": "e" }] });
+	for (id, name) in [(8025, "Key Mold"), (8026, "Unfinished Key")] {
+		codex["items"][id.to_string().as_str()] = json!({ "id": id, "name": name, "quality": 1, "kind": "item", "spell": null, "reqLevel": null, "sources": [] });
+	}
+	codex["items"]["8026"]["sources"] = json!([{ "type": "object", "object": 6011 }]);
+	codex["items"]["8027"] = json!({ "id": 8027, "name": "Hard Bar", "quality": 1, "kind": "item", "spell": null, "reqLevel": null,
+		"sources": [{ "type": "craft", "spell": 16153, "skillLine": 186 }] });
+	codex["quests"]["7016"] = json!({ "id": 7016, "title": "Forged by Fire", "level": 18, "minLevel": 15, "faction": "A", "races": null, "classes": null,
+		"start": { "npc": [5008], "object": [], "item": [] }, "end": { "npc": [5008], "object": [] },
+		"objectives": [{ "type": "item", "id": 8026, "count": 1, "text": "Unfinished Key", "useItem": 8025, "reagent": { "item": 8027, "count": 2, "npc": null } }],
+		"pre": [], "preAny": [], "zone": home, "rewards": [], "choices": [] });
 	let mut frames: Vec<(i64, Value)> = codex["frames"].as_object().unwrap().iter().map(|(k, f)| (k.parse::<i64>().unwrap(), f.clone())).collect();
 	frames.sort_by_key(|(id, _)| *id);
 	let maps = frames
@@ -538,6 +551,49 @@ fn each_pylon_gathers_the_crystals_its_repair_spends_then_uses_the_parts_in_the_
 		"a gather of four crystals from the rifts before each pylon's use"
 	);
 	assert_eq!(got["trail"], json!([2, 3, 4, 5, 6]), "Sieve, crystals, western pylon, crystals again, eastern pylon: {}", got["trail"]);
+}
+
+// #4351 (Aireil, The Key to Scholomance): Fire Plume Forged's step named the 2 Thorium Bars only in its note, though the
+// Skeleton Key Mold's forging at the lava lake uses them up and no objective names them. With the Codex's use and
+// reagent, the step has a line for the bars before the trip, saying where they come from, then the mold's use at the
+// lava lake; once the forging took the bars and the key's line ticked, the step goes on to the hand-in and never back
+// for more bars.
+#[test]
+fn a_key_forged_with_bars_gathers_the_bars_first_then_uses_the_mold_and_never_goes_back_for_them_4351() {
+	let c = ctx();
+	let got = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		before: world(&c, &format!("w.level = 20
+w.moveTo({}, 50, 50)
+", c.home)),
+		addons: vec!["Polestar".into()],
+		script: r#"stub.login()
+			local E, w = Polestar.Engine, stub.world
+			local id = Polestar.Lookup.Guide("quest", 7016)
+			local step = Polestar.Guides.Get(id).steps[1]
+			local goals = {}
+			for _, g in ipairs(step.goals) do
+				goals[#goals + 1] = table.concat({ g.t, tostring(g.item or ""), tostring(g.count or ""), tostring(g.oi or ""), tostring(g.spentBy or ""), (g.x and "placed" or "") }, " ")
+			end
+			w.accept(7016, { { text = "Unfinished Key: 0/1", required = 1 } }); stub.advance(0.6)
+			local function now() return E.GetStepView(1).current or false end
+			local trail = { now() }
+			w.addItem(8027, 2); stub.advance(0.6)
+			trail[#trail + 1] = now()
+			w.removeItem(8027); w.addItem(8026, 1); w.progress(7016, 1, 1); stub.advance(0.6)
+			trail[#trail + 1] = now()
+			emit({ goals = goals, trail = trail, note = step.note or "" })"#
+			.into(),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(
+		got["goals"],
+		json!(["accept     placed", "collect 8027 2  8025 ", "use 8025 1 1  placed", "turnin     placed"]),
+		"the bars, then the mold's use at the lava lake"
+	);
+	assert_eq!(got["trail"], json!([2, 3, 4]), "bars, then the mold, then the hand-in, never back to the bars: {}", got["trail"]);
+	assert!(got["note"].as_str().unwrap_or("").contains("Hard Bar: nothing drops it."), "the note says where the bars come from: {}", got["note"]);
 }
 
 // #2505 (kaigltv, Hot Wolf Ribs): every recipe went to the profession trainer, though most are taught by a recipe
