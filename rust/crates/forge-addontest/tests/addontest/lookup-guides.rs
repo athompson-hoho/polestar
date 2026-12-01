@@ -563,9 +563,15 @@ fn a_key_forged_with_bars_gathers_the_bars_first_then_uses_the_mold_and_never_go
 	let c = ctx();
 	let got = emitted(&RunAddon {
 		stubs: vec!["stub_world.lua"],
-		before: world(&c, &format!("w.level = 20
+		before: world(
+			&c,
+			&format!(
+				"w.level = 20
 w.moveTo({}, 50, 50)
-", c.home)),
+",
+				c.home
+			),
+		),
 		addons: vec!["Polestar".into()],
 		script: r#"stub.login()
 			local E, w = Polestar.Engine, stub.world
@@ -587,11 +593,7 @@ w.moveTo({}, 50, 50)
 		..Default::default()
 	})
 	.remove(0);
-	assert_eq!(
-		got["goals"],
-		json!(["accept     placed", "collect 8027 2  8025 ", "use 8025 1 1  placed", "turnin     placed"]),
-		"the bars, then the mold's use at the lava lake"
-	);
+	assert_eq!(got["goals"], json!(["accept     placed", "collect 8027 2  8025 ", "use 8025 1 1  placed", "turnin     placed"]), "the bars, then the mold's use at the lava lake");
 	assert_eq!(got["trail"], json!([2, 3, 4]), "bars, then the mold, then the hand-in, never back to the bars: {}", got["trail"]);
 	assert!(got["note"].as_str().unwrap_or("").contains("Hard Bar: nothing drops it."), "the note says where the bars come from: {}", got["note"]);
 }
