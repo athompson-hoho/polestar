@@ -20751,6 +20751,38 @@ function Own.areaBeastIds(c)
 	return out[1] and out or nil
 end
 
+-- The Skinning rank a beast of `level` asks (docs/GUIDE_FORMAT.md: any rank up to level 10, 10 more for each level
+-- from 11 to 20, five times its level above).
+function Own.skinRank(level)
+	if level <= 10 then return 1 end
+	if level <= 20 then return (level - 10) * 10 end
+	return level * 5
+end
+
+-- The beasts of the area the arrow leads to for a Skinning area goal (step `stepIndex`, goal `goalIndex`; a `skill`
+-- goal, or a `collect` that gathers with Skinning where the guide takes it from the beasts: Own.nodeWant's rule),
+-- those the character's rank can skin, most first: { { npc, count }, … }. nil for any other goal, and while no area
+-- is offered. A beast whose level is not in the node data stays; with no Skinning rank yet, all stay. The target
+-- button names them (QoL/Buttons.lua, #4839).
+function Engine.AreaBeasts(stepIndex, goalIndex)
+	local goal = Own.areaGoalAt(stepIndex, goalIndex)
+	if not goal or Own.gatherLine(goal) ~= 393 then return nil end
+	if goal.t == "collect" and goal.gather and not Own.materialApplies(goal) then return nil end
+	if not player then refreshPlayer() end
+	local c = chosen(goal)
+	if not c then return nil end
+	local rank = Own.gatherRank(goal)
+	local known = ns.NodeData and ns.NodeData.beasts or {}
+	local out = {}
+	for npc, n in tostring(c.beasts or ""):gmatch("(%d+):(%d+)") do
+		npc = tonumber(npc)
+		local level = known[npc] and tonumber(known[npc][2])
+		if not (rank > 0 and level and Own.skinRank(level) > rank) then out[#out + 1] = { npc = npc, count = tonumber(n) } end
+	end
+	table.sort(out, function(a, b) return a.count > b.count or (a.count == b.count and a.npc < b.npc) end)
+	return out
+end
+
 -- Move a goal with spawn areas on to its next spot: the nearest one not
 -- visited lately (the current one counts as visited now), or spot `index`.
 -- The new spot holds until the player reaches it; in the current step the

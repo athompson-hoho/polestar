@@ -446,6 +446,8 @@ mod qol_quickbind;
 mod qol_spells;
 #[path = "qol-target-list.rs"]
 mod qol_target_list;
+#[path = "qol-target-skinning.rs"]
+mod qol_target_skinning;
 #[path = "quest-links.rs"]
 mod quest_links;
 #[path = "quest-races.rs"]

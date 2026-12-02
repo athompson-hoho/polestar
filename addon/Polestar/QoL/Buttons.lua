@@ -41,7 +41,9 @@
 --     of one; farther, the rows' mobs before the NPCs (#1623). A row the
 --     arrow points at (clicked) comes before the step's own mobs (#2011); a
 --     clicked row with an NPC (a pick-up, a hand-in, a flight master) puts
---     that NPC first.
+--     that NPC first. On a Skinning step (its `skill` goal, or a `collect` the
+--     guide gathers by Skinning) the beasts of the area the arrow leads to
+--     that the character's skill can skin, most first (Engine.AreaBeasts, #4839).
 --     Each name takes its own kind's mark; a right-click also pings it
 --     (see Ping below). Every click moves the next name to the
 --     front; a click while a living one of its names is targeted takes the
@@ -1578,10 +1580,27 @@ local function spotSources(rg)
 	return nil
 end
 
--- A goal the target button names mobs for: a kill, a collect, or a `use`
--- whose item works on creatures the guide's data names (`fromNpcs`, #1614).
+-- The beasts of the Skinning area the arrow leads to (Engine.AreaBeasts: the
+-- ones the character's skill can skin, most first) as the names of the goal
+-- newGoal started last, in the client's language by their ids where
+-- Polestar.Names has them, else the node data's English (#4839).
+function TL.addBeasts()
+	local E, N, D = ns.Engine, ns.Names, ns.NodeData
+	local list = E and E.AreaBeasts and E.AreaBeasts(goalStep[goalCount], goalIndex[goalCount])
+	for i = 1, list and #list or 0 do
+		local id = list[i].npc
+		local b = D and D.beasts and D.beasts[id]
+		addName((N and N.Npc(id)) or (b and b[1]), id)
+	end
+end
+
+-- A goal the target button names mobs for: a kill, a collect, a `use`
+-- whose item works on creatures the guide's data names (`fromNpcs`, #1614), or
+-- a Skinning step's `skill` goal, whose beasts are those of its area (#4839).
 local function mobGoal(gv, rg)
-	return gv.t == "kill" or gv.t == "collect" or (gv.t == "use" and type((rg or gv).fromNpcs) == "table")
+	local raw = rg or gv
+	return gv.t == "kill" or gv.t == "collect" or (gv.t == "use" and type(raw.fromNpcs) == "table")
+		or (gv.t == "skill" and raw.skillLine == 393 and type(raw.candidates) == "table")
 end
 
 -- The goal the arrow points at, among the goals from `from` on, moves to
@@ -1630,6 +1649,12 @@ local function addGoalNames(gv, rg, qdb)
 		for i = 1, type(src) == "table" and #src or 0 do addSource(src[i], rg) end
 		return
 	end
+	-- A Skinning step: the beasts of the area the arrow leads to.
+	if gv.t == "skill" then
+		goalVerb[goalCount] = "kill"
+		TL.addBeasts()
+		return
+	end
 	-- The item a row shows, in the client's language where Polestar.Names has it.
 	TL.item = (N and N.Item and N.Item(gv.item or rg.item)) or gv.itemName or rg.itemName
 	-- The mobs the arrow leads to come first: the farm spot the engine
@@ -1657,6 +1682,8 @@ local function addGoalNames(gv, rg, qdb)
 	end
 	for i = 1, type(src) == "table" and #src or 0 do addSource(src[i], rg) end
 	local way = rg.gather or gv.gather
+	-- Gathered by Skinning where the guide has areas: the beasts the arrow's area holds.
+	if type(way) == "table" and way.skillLine == 393 then TL.addBeasts() end
 	if qdb and not (type(way) == "table" and way.skill) then
 		if gv.quest and rg.oi and qdb.GetObjectiveMobs then
 			local mobs, meta = qdb.GetObjectiveMobs(gv.quest, rg.oi)
@@ -4284,6 +4311,10 @@ end)
 ns.RegisterEvent("QUEST_LOG_UPDATE", refreshOnLog)
 -- The bags' green items for an Enchanting guide's disenchant (QoL/DisenchantBag.lua), and the way picked.
 ns.On("DISENCHANT_BAG_CHANGED", refreshSoon)
+-- A Skinning step names the beasts of the area the arrow leads to, those the skill can skin (#4839): another area
+-- picked, or a skill-up (a standing alone changes nothing).
+ns.On("AREA_CHANGED", function(what) if what ~= "state" then refreshSoon() end end)
+ns.RegisterEvent("SKILL_LINES_CHANGED", refreshSoon)
 ns.RegisterEvent("BAG_UPDATE_COOLDOWN", repaintItems)
 -- The route's teleport in the Hearthstone's slot: its cooldown's sweep, and what the step key does with it.
 ns.RegisterEvent("SPELL_UPDATE_COOLDOWN", function()

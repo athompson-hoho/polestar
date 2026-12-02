@@ -1292,7 +1292,9 @@ gets no `spots`, except an NPC who walks around:
   fish get away; offered once the player has it), `nodes "<kind>,<kind>"` the
   node kinds the step gathers there (their names as the game's objects have
   them: their spawn markers show while the guide is open), `beasts
-  <npc>:<count>,…` the creatures it skins there, how many of each, most first,
+  <npc>:<count>,…` the creatures it skins there, how many of each, most first
+  (the target button names the ones the player's Skinning rank can skin, from the
+  area the arrow leads to),
   `stands <x,y> …` a water's fishing stands (walkable land at its edge within
   cast range): the arrow leads to the planner's best stand from outside, the
   nearest from inside; within 20 yd of one is here.
