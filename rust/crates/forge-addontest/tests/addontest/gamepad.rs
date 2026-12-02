@@ -132,6 +132,33 @@ fn focus_mode_on_the_quest_item_s_line_a_is_the_item_button_s_own_secure_click_y
 	assert_eq!(out[1], json!({ "compact": true, "focusing": false, "overrides": 0 }));
 }
 
+// A Use line whose icon is its item's own secure button (UI/RowItems.lua, #4991): A is that button's click, through
+// the override binding; a Collect line's icon uses nothing, so A there points the arrow as on any line. Gloomrise
+// Toxin Samples' Use and Collect goals (guides/forever/horde/07-ashenvale.guide: use 273015, collect 273001).
+#[test]
+fn focus_mode_on_a_use_line_a_is_its_item_icon_s_own_secure_click_not_on_a_collect_line() {
+	let out = run(r#"
+		local C = Polestar.Compat
+		C.GetItemCount = function(id) return id == 273015 and 1 or 0 end
+		C.ItemIcon = function(id) return "item" .. id end
+		uistub.guides[uistub.elwynn].steps[3].goals = {
+			{ t = "use", verb = "Use", subject = "Toxin Extractor", subjectKind = "item", item = 273015, quest = 96241,
+				progress = { cur = 0, max = 5 }, map = 1412, x = 33.6, y = 12.8, status = "active" },
+			{ t = "collect", verb = "Collect", subject = "Gloomrise Toxin Samples", subjectKind = "item", item = 273001, quest = 96241,
+				progress = { cur = 0, max = 5 }, map = 1412, x = 33.6, y = 12.8, status = "active" },
+		}
+		uistub.setGuide(uistub.elwynn, 3)
+		stub.advance(0.1)
+		G.StartFocus()
+		local use = { line = focused(PolestarGuideFrame), a = stub.overrides().PAD1 or false }
+		stub.press("PADDDOWN")
+		emit({ use = use, collect = { line = focused(PolestarGuideFrame), a = stub.overrides().PAD1 or false } })
+	"#);
+	assert_eq!(out[0]["use"], json!({ "line": "Use Toxin Extractor", "a": "PolestarRowItem1" }));
+	assert_eq!(out[0]["collect"]["line"], "Collect Gloomrise Toxin Samples");
+	assert_ne!(out[0]["collect"]["a"], "PolestarRowItem2", "a Collect icon uses nothing: A stays the line's own");
+}
+
 #[test]
 fn combat_the_gamepad_goes_back_to_the_game_before_the_lockdown_nothing_is_set_in_a_fight_and_focus_mode_cannot_start_in_one() {
 	let out = run(r#"

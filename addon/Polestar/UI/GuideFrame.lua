@@ -623,10 +623,12 @@ GF.Part(function(GF)
 	end
 
 	-- The icon a goal row wears in place of its verb's glyph (the game's own art), or nil for the glyph: a craft's or
-	-- learn step's recipe item, or, with none, its recipe's spell; in a profession guide also its materials (collect,
-	-- buy, the Auction House), the item a use or equip step uses, the spell a cast or buff step casts, the profession's
-	-- own icon on a learn-the-profession step and a station's art (a gathering step's action row wears what it yields,
-	-- GF.PaintGatherRow; the profession's icon is the skill line's). The glyph stays only where the client gives nothing.
+	-- learn step's recipe item, or, with none, its recipe's spell; in every guide the item a use step uses and the
+	-- one a collect step collects (#4991: UI/RowItems.lua makes that icon a button); in a profession guide also its
+	-- materials (buy, the Auction House), the item an equip step uses, the spell a cast or buff step casts, the
+	-- profession's own icon on a learn-the-profession step and a station's art (a gathering step's action row wears
+	-- what it yields, GF.PaintGatherRow; the profession's icon is the skill line's). The glyph stays only where the
+	-- client gives nothing.
 	function GF.GoalIcon(goal)
 		local C = ns.Compat
 		if not goal then return nil end
@@ -636,6 +638,10 @@ GF.Part(function(GF)
 		if recipe then
 			local item = GF.RecipeItem(goal)
 			return (item and C.ItemIcon and C.ItemIcon(item)) or (C.SpellIcon and C.SpellIcon(recipe)) or nil
+		end
+		if (goal.t == "use" or goal.t == "collect") and type(goal.item) == "number" then
+			local icon = C.ItemIcon and C.ItemIcon(goal.item)
+			if icon then return icon end
 		end
 		local E = Engine()
 		if not (E and E.GuideKind and E.GuideKind() == "profession") then return nil end
@@ -1045,6 +1051,7 @@ GF.Part(function(GF)
 		local r = rows[i]
 		if r then return r end
 		r = buildRow(goals.Child)
+		r.psGoalsRow = true
 		rows[i] = r
 		return r
 	end
@@ -1096,11 +1103,19 @@ GF.Part(function(GF)
 		local skipped = status == "skipped"
 		-- A recipe's or a material's own art where the client has it (GF.GoalIcon), the verb's glyph otherwise.
 		local art = not (done or skipped or goal.dismissed) and GF.GoalIcon(goal) or nil
+		-- A goals-area row whose icon is its item (a Use or Collect goal's) gets that item's button over the icon
+		-- (UI/RowItems.lua), and the icon is greyed while the item is not in the bags.
+		local RI = UI.RowItems
+		local rowItem, rowUse
+		if art and not goal.art and RI then rowItem, rowUse = RI.Of(goal) end
+		r.psRowItem, r.psRowUse = rowItem, rowUse
+		if r.Icon.SetDesaturated then r.Icon:SetDesaturated(false) end
 		if art then
 			r.Icon:SetTexture(art)
 			r.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 			W.Uncolor(r.Icon)
 			r.Icon:SetVertexColor(1, 1, 1, 1)
+			if rowItem and r.psGoalsRow then RI.PaintIcon(r.Icon, rowItem) end
 		else
 			r.Icon:SetTexture(done and Theme.Media("check") or (goal.dismissed and Theme.Media("skip")) or Theme.VerbIcon(goal.t))
 			r.Icon:SetTexCoord(0, 1, 0, 1)
@@ -1434,6 +1449,7 @@ GF.Part(function(GF)
 
 		local function refreshTargets()
 			if GF.live and UI.NameTargets then UI.NameTargets.Refresh() end
+			if GF.live and UI.RowItems then UI.RowItems.Refresh() end
 		end
 
 		function contentHeight()
@@ -4517,6 +4533,20 @@ GF.Part(function(GF)
 					if r:IsShown() and v and r.psAt and rb and bb and rb >= bb - 0.5 and rt <= bt + 0.5 then
 						entries[#entries + 1] = { owner = r, region = r, wholeRow = true, goal = v, right = true,
 							controls = { r.Close }, raw = E and E.AlongGoal and E.AlongGoal(v.step, v.index) or nil }
+					end
+				end
+				return entries
+			end)
+		end
+		-- The item icons of the rows in sight (UI/RowItems.lua): a Use row's uses its item, a Collect row's
+		-- shows its tooltip, each a button over the row's icon.
+		if UI.RowItems then
+			UI.RowItems.Bind(F, function()
+				local entries = {}
+				if state ~= "steps" or not view then return entries end
+				for _, row in ipairs(rows) do
+					if row:IsShown() and row.psGoal and row.psRowItem and inSight(row) then
+						entries[#entries + 1] = { owner = row, icon = row.Icon, item = row.psRowItem, use = row.psRowUse }
 					end
 				end
 				return entries

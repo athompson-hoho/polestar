@@ -8026,6 +8026,19 @@ A left-click that finds no living target reports the NPC name through
 The overlay sets `type1`, so a Shift-, Ctrl- or Alt-click runs no macro: it
 is only the ordinary row click, with no report and no mark-cycle advance.
 
+`UI/RowItems.lua` (#4991) does the same for the item icon a Use or Collect
+row wears (`GF.GoalIcon`): a pool of named secure buttons
+(`PolestarRowItem1..n`) over the icons of the goal rows in sight, above the
+name overlay. A Use row's button has `type1` "item" while the item is in the
+bags (a left click uses it; A in the gamepad's focus mode is its click); a
+Collect row's uses nothing and passes the left click to its row. Hover shows
+the game's tooltip of the copy in the bags, or "Not in your bags" with the
+icon greyed; Shift-click links the item (`W.ItemClick`); right-click is the
+row's. Unlike the name overlay these stay through a fight: attributes and
+geometry change only out of combat, so in a fight each keeps the item and
+place it had until `PLAYER_REGEN_ENABLED`, while the icon's grey follows the
+bags.
+
 ### Target list
 
 The target button (`QoL/Buttons.lua`) shows its names (`Buttons.TargetNames`)

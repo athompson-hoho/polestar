@@ -6,7 +6,8 @@
 --   guide window never takes a button from the game while it is merely
 --   shown; this binding gives it the gamepad until B. The D-pad picks a line
 --   (up from the goals: the navigator's buttons and the tabs), A points the
---   arrow there or uses the quest item on its line, X shows the line's
+--   arrow there or uses the quest item on its line (a Use line's own item,
+--   through its icon's button, UI/RowItems.lua), X shows the line's
 --   details, LB / RB look at the previous / next step, Y minimizes the window
 --   to compact mode, B gives the gamepad back. Out of combat only; a fight
 --   ends it. A window that showed on its own (a route choice, the welcome)
@@ -53,6 +54,15 @@ local function itemRow(w)
 	return goal.item == b.itemID or goal.t == "use"
 end
 
+-- A Use line whose icon is its item's own button (UI/RowItems.lua), armed with the item: A uses it there
+-- through that button's secure click, as the quest item button's above. -> the button's name | nil
+local function rowItem(w)
+	if ns.GamepadUI() then return nil end
+	local b = w and rawget(w, "psItemButton")
+	if not (b and b.psOwner == w and b.psUse and b:IsShown() and b:GetAttribute("type1") == "item") then return nil end
+	return b:GetName()
+end
+
 -- A line marked the default answer (the banner's Skip it at a group quest),
 -- else the first open goal, else the first goal, else the first line.
 local function firstOpen(rows)
@@ -94,10 +104,10 @@ local spec = {
 	onFocus = function(w)
 		if tipped and tipped ~= w then leave(tipped) end
 		-- A secure button of the window's own (a profession's Open <Profession>) takes A as the item button does.
-		G.Redirect("PAD1", (itemRow(w) and "PolestarQuestItemButton") or rawget(w, "psPadRedirect") or nil)
+		G.Redirect("PAD1", rowItem(w) or (itemRow(w) and "PolestarQuestItemButton") or rawget(w, "psPadRedirect") or nil)
 	end,
 	actionLabel = function(w)
-		if itemRow(w) then return L["Use the item"] end
+		if rowItem(w) or itemRow(w) then return L["Use the item"] end
 		-- A guide kind's region widget names its own (UI/GuideFrameKindCraft.lua).
 		local own = rawget(w, "psPadLabel")
 		if type(own) == "function" then own = own(w) end

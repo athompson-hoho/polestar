@@ -1166,12 +1166,13 @@ emit({ live = r.Icon:GetTexture(), glyph = Polestar.Theme.VerbIcon("craft"), coo
 	assert.deepEqual(out.coord, [0, 1, 0, 1]);
 });
 
-test('a leveling guide keeps its glyphs: learn and collect goals get no recipe art outside a profession guide', () => {
+test('a leveling guide keeps its learn glyph outside a profession guide; a collect goal wears its item\'s icon in every guide (#4991), the glyph where the client has none', () => {
 	const out = run(ICONS, `
 local goal = { t = "learn", spell = 7420, spellName = "Frostbolt", skillLine = 8 }
 E.GuideKind = function() return "leveling" end
-emit({ learn = GF.GoalIcon(goal) or false, spell = GF.RecipeSpell(goal) or false, collect = GF.GoalIcon({ t = "collect", item = 2592 }) or false })`);
-	assert.deepEqual(out, { learn: false, spell: false, collect: false });
+emit({ learn = GF.GoalIcon(goal) or false, spell = GF.RecipeSpell(goal) or false, collect = GF.GoalIcon({ t = "collect", item = 2580 }) or false,
+	none = GF.GoalIcon({ t = "collect", item = 2592 }) or false })`);
+	assert.deepEqual(out, { learn: false, spell: false, collect: 133001, none: false });
 });
 
 test('Open <Profession> without its words (compact) wears the profession\'s own icon and says what it opens on hover; the anvil only where the client has none', () => {
