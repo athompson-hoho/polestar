@@ -31,6 +31,13 @@
 -- that instance and to run back in through its entrance, and the arrow shows
 -- nothing (Nav.HoldNothing) until the character is alive again.
 --
+-- Within RESURRECT_YARDS (40, the game's range for resurrecting at the corpse) of
+-- the corpse the run is over: the arrow arrives there, whatever way round the
+-- walk to its exact spot is (a ravine, a root wall between), and the advice
+-- says to resurrect (#3013). The distance is the straight line, as the game's
+-- own; a corpse on another floor (below ground) still needs the walk to it.
+-- A corpse inside a dungeon stands for its entrance: no such range.
+--
 -- A corpse where the character died is held with the height of the floor they
 -- died on (Walk's tracked floor, Nav/Walk.lua Walk.Floor; none while it was not
 -- known), so the walk back ends on it: a corpse in a cave (the Fargodeep Mine,
@@ -54,6 +61,7 @@ local RUN_SPEED = 7
 local HYSTERESIS = 5      -- seconds the other choice must win by to flip
 local INTERVAL = 1
 local LAYER = "qol.death"
+local RESURRECT_YARDS = 40 -- the game's range from the corpse to resurrect (#3013)
 
 local SICKNESS_SPELL = 15007 -- Resurrection Sickness
 local SICKNESS = 600         -- Forever, from level 11 on
@@ -220,6 +228,7 @@ local mine             -- the Nav target we hold
 local heldX, heldY     -- the Spirit Healer it holds (world yards): a nearer one the advice names moves it (#3610)
 local ticker
 local noted = false
+local inRange = false  -- the ghost is within RESURRECT_YARDS of the corpse the arrow holds
 
 -- Pure decision, for tests and the tick: choice, corpseSeconds, healerSeconds, sickness.
 -- `seen` as for Death.Sickness.
@@ -239,6 +248,9 @@ end
 local function noteFor(a)
 	local D = ns.FormatDistance
 	if a.choice == "corpse" then
+		if a.inRange then
+			return format(L["Your corpse is within resurrect range (%s): resurrect here."], D(a.corpseYards))
+		end
 		-- The run's time, "about": the sign the chat's font draws (Theme.Approx).
 		local chat = DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.GetFont and DEFAULT_CHAT_FRAME:GetFont()
 		local run = ns.Theme.Approx(chat or STANDARD_TEXT_FONT) .. QoL.Duration(a.corpseSeconds)
@@ -268,7 +280,8 @@ local function point(a)
 	if mine and a.choice == current and (a.choice ~= "healer" or (heldX == a.healerWX and heldY == a.healerWY)) then return end
 	local C = ns.Compat
 	if a.choice == "corpse" then
-		mine = Nav.Hold(a.corpseMap, a.corpseX, a.corpseY, a.via and format(L["%s (your corpse is inside)"], a.via) or L["Your corpse"], nil, a.corpseZ)
+		mine = Nav.Hold(a.corpseMap, a.corpseX, a.corpseY, a.via and format(L["%s (your corpse is inside)"], a.via) or L["Your corpse"], nil, a.corpseZ,
+			not a.via and RESURRECT_YARDS or nil)
 	else
 		-- Live percent on the healer's own map; Era frame if the client cannot convert.
 		local x, y = C.WorldToMap(a.healerC, a.healerWX, a.healerWY, a.healerMap)
@@ -316,6 +329,7 @@ end
 local function insideAdvice(name)
 	for k in pairs(advice) do advice[k] = nil end
 	advice.choice, advice.via = "inside", name
+	inRange = false
 	advice.note = format(L["Your corpse is inside %s: run back in through its entrance."], name)
 	local changed = current ~= "inside"
 	local Nav = ns.Nav
@@ -364,11 +378,17 @@ function Death.Update()
 	advice.corpseZ = not via and cc and corpseFloor(cc, cwx, cwy) or nil
 	advice.healerC, advice.healerWX, advice.healerWY = hc, hwx, hwy
 	advice.healerMap, advice.healerEX, advice.healerEY = hmap, hx, hy
+	-- In range, said once; it holds a few yards past the range so the note does not repeat at its edge.
+	-- Not said for a corpse on a floor of its own (a cave): the arrow checks the floor, a straight line does not.
+	advice.inRange = choice == "corpse" and not via and not advice.corpseZ and corpseYards ~= nil
+		and corpseYards <= RESURRECT_YARDS + (inRange and 5 or 0)
 	advice.note = noteFor(advice)
 	local changed = choice ~= current
 	point(advice)
 	pins(advice)
-	if not noted or changed then
+	local ranged = advice.inRange and not inRange
+	inRange = advice.inRange
+	if not noted or changed or ranged then
 		noted = true
 		ns.Print(advice.note)
 	end
@@ -389,7 +409,7 @@ local function release()
 	-- What the arrow guided to underneath (the guide's step, or a point picked
 	-- before dying on the same step) shows again.
 	if mine and Nav and Nav.Unhold then Nav.Unhold() end
-	mine, current, noted, heldX, heldY = nil, nil, false, nil, nil
+	mine, current, noted, heldX, heldY, inRange = nil, nil, false, nil, nil, false
 	if ns.Pins and ns.Pins.ClearLayer then ns.Pins.ClearLayer(LAYER) end
 	pinned.choice, pinned.hx, pinned.cx = nil, nil, nil
 end

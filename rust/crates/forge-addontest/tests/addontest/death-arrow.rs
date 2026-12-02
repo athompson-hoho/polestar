@@ -172,3 +172,31 @@ fn the_way_back_to_a_corpse_ends_on_the_floor_the_character_died_on() {
 	assert_eq!(out[0]["moved"], json!({ "target": "Your corpse", "z": false }), "{}", out[0]);
 	assert_eq!(out[0]["unknown"], json!({ "target": "Your corpse", "z": false }), "{}", out[0]);
 }
+
+// #3013 (whrtz, Ashenvale): at 35 yd from the corpse the arrow still said 212 yd (the way round a wall of roots) while
+// the game already let the ghost resurrect. The corpse is held with the game's resurrect range (40 yd) as its arrival
+// radius, so the straight line decides, and the advice says to resurrect. The world is 34.8 yd to a map percent across.
+#[test]
+fn the_way_back_to_a_corpse_ends_within_resurrect_range_3013() {
+	let out = run(r#"
+		local function said(p) for _, m in ipairs(stub.messages) do if m:find(p) then return true end end return false end
+		corpseAt = { 46, 46 }
+		dead = true; stub.fire("PLAYER_DEAD"); flush()
+		-- Released ~700 yd away: running back, as before.
+		dead, ghost = false, true; stub.world.moveTo(1429, 30, 70); stub.fire("PLAYER_ALIVE"); flush()
+		emit({ state = (Nav.Sample()), label = Nav.GetTarget().label, said = said("resurrect range") })
+		-- ~70 yd (two percent) away: not yet.
+		stub.world.moveTo(1429, 48, 46); stub.advance(2)
+		emit({ state = (Nav.Sample()), said = said("resurrect range") })
+		-- ~35 yd (one percent) away: arrived, and told to resurrect.
+		stub.world.moveTo(1429, 47, 46); stub.advance(2)
+		emit({ state = (Nav.Sample()), said = said("resurrect range"), advice = Polestar.QoL.GetDeathAdvice().inRange })
+		-- Back out to ~70 yd: the run again.
+		stub.world.moveTo(1429, 48.6, 46); stub.advance(2)
+		emit({ state = (Nav.Sample()), advice = Polestar.QoL.GetDeathAdvice().inRange })
+	"#);
+	assert_eq!(out[0], json!({ "state": "travel", "label": "Your corpse", "said": false }), "{}", out[0]);
+	assert_eq!(out[1], json!({ "state": "travel", "said": false }), "{}", out[1]);
+	assert_eq!(out[2], json!({ "state": "arrived", "said": true, "advice": true }), "{}", out[2]);
+	assert_eq!(out[3], json!({ "state": "travel", "advice": false }), "{}", out[3]);
+}
