@@ -2770,6 +2770,52 @@ fn the_route_passes_a_book_handed_in_before_4280_library_books() {
 	assert_eq!(json!(out), json!([1, 2, 5]));
 }
 
+// #5055: a library book is no stop on the way. Quest work done past its step passed it as soft, so the librarian's
+// hand-in, which takes the book from the bags, found none. The step holds until the book is in the bags; any other
+// untied collect with no hand-in after it is still passed.
+const BOOKS_AHEAD: &str = r#"
+Polestar.RegisterGuide({
+	id = "test/booksahead", pack = "test", title = "Library Books Ahead", category = "Miscellaneous", faction = "Alliance", minLevel = 1, maxLevel = 60, zone = 1429,
+	steps = {
+		{ title = "Westfall", goals = {
+			{ t = "collect", item = 208860, itemName = "Rumi of Gnomeregan: The Collected Works", map = 1436, x = 52.7, y = 53.8 },
+		} },
+		{ title = "Elwynn Forest", goals = {
+			{ t = "collect", item = 12345, itemName = "Some Herb", map = 1429, x = 65.4, y = 70.1 },
+		} },
+		{ title = "Northshire", goals = {
+			{ t = "accept", quest = 783, title = "A Threat Within", npc = 823, npcName = "Marshal McBride", map = 1429, x = 48.9, y = 42.4 },
+			{ t = "turnin", quest = 783, title = "A Threat Within", npc = 823, npcName = "Marshal McBride", map = 1429, x = 48.9, y = 42.4 },
+		} },
+		{ title = "The library", goals = {
+			{ t = "accept", quest = 79093, title = "Rumi of Gnomeregan: The Collected Works", npc = 211033, npcName = "Garion Wendell", map = 1453, x = 48.96, y = 86.35 },
+			{ t = "turnin", quest = 79093, title = "Rumi of Gnomeregan: The Collected Works", npc = 211033, npcName = "Garion Wendell", map = 1453, x = 48.91, y = 86.31 },
+		} },
+		{ goals = { { t = "level", level = 60 } } },
+	},
+})
+"#;
+
+#[test]
+fn quest_work_past_a_library_book_does_not_pass_its_pickup_5055() {
+	let guides = format!("{NORTHSHIRE}{BOOKS_AHEAD}");
+	let db = format!("{}{BOOKS_DB}", forge_addontest::questdb::ADD_RECORDS_LUA);
+	let script = format!(
+		r#"
+			local w = stub.world
+			{db}
+			w.accept(783, {{ 1 }}); w.turnIn(783)
+			E.SetGuide("test/booksahead"); flush()
+			emit({{ E.GetStepIndex(), E.GetStepView(1).goals[1].status, E.GetStepView(2).goals[1].status }})
+			w.addItem(208860, 1); flush()
+			emit({{ E.GetStepIndex(), E.GetStepView(1).goals[1].status }})
+		"#
+	);
+	let out = run(Run { guides: &guides, full: true, script: &script, ..Default::default() });
+	// The herb (no hand-in) passes behind the quest work as before; the book holds the route at step 1 until it is in the bags.
+	assert_eq!(json!(out), json!([[1, "active", "done"], [4, "done"]]));
+}
+
 // A repeatable handed in straight from its giver's window (`turnin … direct`: Mortal Champions, one Qiraji Lord's
 // Insignia each time) is handed in again further on: its first round does not collect the next insignia.
 const INSIGNIAS: &str = r#"

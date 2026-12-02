@@ -6893,6 +6893,8 @@ local function place()
 			for g, goal in ipairs(goals) do
 				local t = goal.t
 				local soft = (t ~= "task" and isManual(goal)) or latchable(goal) or isBagCount(goal)
+				-- A book a later hand-in asks for is no stop on the way: the turn-in needs it in the bags (#5055).
+				if soft and t == "collect" and Own.handInsOf(s, g, goal) then soft = false end
 				-- What an update added holds nothing (Own.passAdded passes it).
 				if open(s, g, goal) and not gated(goal)
 					and not (soft and (behind or now or ((s < lastOut or whole) and travel(t))))
