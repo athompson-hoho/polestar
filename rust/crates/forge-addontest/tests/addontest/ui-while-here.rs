@@ -617,6 +617,45 @@ fn the_hand_ins_slider_sets_their_seconds_out_of_the_way_apart_from_how_close() 
 	assert_eq!(out[0]["off"], false, "greyed out with hand-ins off");
 }
 
+// #4965: "Flight paths: how far out of your way", under "Flight paths you pass": 0 to 180 s in steps of 10, 60 by
+// default, greyed out with flight paths off, and found by settings search ("flight path distance", "flight master
+// detour").
+#[test]
+fn the_flight_paths_slider_sets_their_seconds_out_of_the_way_under_the_flight_paths_switch() {
+	let out = run_with(
+		"",
+		"",
+		r#"
+		Polestar.UI.LoadOptions()
+		local UI, O = Polestar.UI, Polestar.UI.Options
+		UI.ShowOptions("guide")
+		local c = O.Controls("guide", "While you play")
+		local flights, seconds = c["behavior.whileHereFlights"], c["behavior.whileHereFlightSeconds"]
+		local before = { seconds ~= nil, Polestar.Get("behavior.whileHereFlightSeconds"), seconds.Value:GetText(), seconds:IsEnabled() }
+		stub.RunScript(seconds.Slider, "OnValueChanged", 183, true)
+		local most = Polestar.Get("behavior.whileHereFlightSeconds")
+		stub.RunScript(seconds.Slider, "OnValueChanged", -4, true)
+		local least = Polestar.Get("behavior.whileHereFlightSeconds")
+		local found = {}
+		for _, query in ipairs({ "flight path distance", "flight master detour" }) do
+			local hit = false
+			for _, g in ipairs(O.Search(query)) do
+				for _, ctl in ipairs(g.controls) do if ctl.key == "behavior.whileHereFlightSeconds" then hit = true end end
+			end
+			found[#found + 1] = hit
+		end
+		flights:Click()
+		emit({ before = before, most = most, least = least, found = found, radius = Polestar.Get("behavior.whileHereRadius"), off = seconds:IsEnabled() })
+	"#,
+	);
+	assert_eq!(out[0]["before"], json!([true, 60, "60 s", true]));
+	assert_eq!(out[0]["most"], 180, "up to 180 s");
+	assert_eq!(out[0]["least"], 0, "down to 0");
+	assert_eq!(out[0]["found"], json!([true, true]), "settings search finds it");
+	assert_eq!(out[0]["radius"], 180, "How close stays its own");
+	assert_eq!(out[0]["off"], false, "greyed out with flight paths off");
+}
+
 // Fitz: the spores came back after a dismiss and nothing chimed: only the first row's change was heard. A line that
 // comes back chimes and pings like a new one, whichever row it takes (30 s after the last chime at the earliest).
 // Here at 120 yd the vermin (the first row) stay while the candles go past their clear distance and come back.

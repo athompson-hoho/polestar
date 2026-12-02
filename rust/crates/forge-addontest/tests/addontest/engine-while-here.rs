@@ -1927,7 +1927,8 @@ fn dismissing_an_objective_several_steps_hold_hides_every_copy() {
 	assert_eq!(out, vec![json!("3:3:20 5:5:25 4:2:30"), json!(true), json!("3:3:20 5:5:25"), json!("3:3:55 5:5:55"), json!("3:3:55 5:5:55")]);
 }
 
-// Flight paths you pass (Fitz, 2026-11-10): a friendly flight master within the radius whose flight path the
+// Flight paths you pass (Fitz, 2026-11-10): a friendly flight master within reach (its detour, #4965: the tests here
+// allow 5 s of it, so only one close by shows) whose flight path the
 // character hasn't learned is a line of its own, "Learn the flight path at Goldshire", under it the later step that
 // learns it; a click leads the arrow there. Not one of the other faction (Horde Camp), of another class (a Druid
 // grove for this Warrior), already known, or out of reach (Neutral Post, 1,200 yd off). Learning it ("New flight path
@@ -1951,7 +1952,7 @@ Polestar.Nav.RegisterTravelData({ build = "test", taxi = {
 	{ 5, 0, -300, 60, 1429, 48, 40, 3, "Grove, Elwynn Forest", "DRUID" },
 	{ 6, 0, 300, -1200, 1429, 90, 10, 1, "Stormwind, Elwynn Forest" },
 } }, true)
-Polestar.Set("behavior.whileHereRadius", 60)
+Polestar.Set("behavior.whileHereFlightSeconds", 5)
 -- The travel data's points are on the game's frame ("e"): this world's Elwynn is that frame too.
 Polestar.MapFrames.era[1429] = { c = 0, left = 1500, right = -1500, top = 500, bottom = -1500 }
 stub.fire("QUEST_LOG_UPDATE"); stub.advance(0.6)
@@ -2029,6 +2030,105 @@ fn a_known_flight_path_never_shows_nor_one_in_a_fight() {
 	"#,
 	);
 	assert_eq!(out, vec![json!("none"), json!([[1, -2, 2, "getfp", "Learn the flight path at Goldshire", "Step 2"]]), json!("none")]);
+}
+
+// #4965: a flight master has its own "how far out of your way" (behavior.whileHereFlightSeconds, 60 s by default, 0
+// to 180), measured as a hand-in's detour: the seconds of extra walking to visit it and go on to where the arrow
+// leads, not the kill radius' yards. The arrow leads to the wolves at 60,60; Goldshire's flight master is at 50,40
+// (world 0,-300), 500 yd from them. Standing at 46.7,51.5 it is 250 yd off and 57 s out of the way; Kobold Camp
+// Cleanup's vermin, a kill of the player's quest log, are 250 yd off the other way, past the kill radius (180 yd by
+// default).
+const FLY_FAR_GUIDE: &str = r#"
+Polestar.RegisterGuide({ id = "test/flyfar", pack = "test", title = "Fly far", minLevel = 1, maxLevel = 10, steps = {
+	{ title = "Wolves", goals = { { t = "kill", target = "Young Wolf", npc = 299, count = 8, quest = 33, oi = 1, map = 1429, x = 60, y = 60 } } },
+	{ title = "Vermin", goals = { { t = "kill", target = "Kobold Vermin", npc = 6, count = 10, quest = 7, oi = 1, map = 1429, x = 38.4, y = 51.5 } } },
+	{ title = "Goldshire flight path", goals = { { t = "getfp", location = "Goldshire", node = 2, npc = 352, npcName = "Dungar Longdrink", map = 1429, x = 50, y = 40 } } },
+} })
+E.SetGuide("test/flyfar"); flush()
+-- Every line shown, flight paths and objectives, "step:index" each, sorted; or "none".
+function shown()
+	local out = {}
+	for _, v in ipairs(E.GetWhileHereList()) do out[#out + 1] = v.step .. ":" .. v.index end
+	table.sort(out)
+	return #out > 0 and table.concat(out, " ") or "none"
+end
+-- Walked up to (x, y) from far off (a line shown stays a while past its reach): what shows there.
+function stand(x, y)
+	at(75.0, 80.0)
+	at(x, y)
+	return shown()
+end
+"#;
+
+#[test]
+fn a_flight_master_a_minute_out_of_the_way_shows_by_default_where_a_kill_at_that_distance_does_not_4965() {
+	let out = run_fly(
+		&[
+			FLY_FAR_GUIDE,
+			r#"
+		Polestar.Set("behavior.whileHereFlightSeconds", nil); Polestar.Set("behavior.whileHereRadius", nil); flush()
+		emit({ Polestar.Get("behavior.whileHereFlightSeconds"), Polestar.Get("behavior.whileHereRadius") })
+		emit(stand(46.7, 51.5))                          -- the flight master 250 yd off, 57 s out of the way
+		Polestar.Set("behavior.whileHereRadius", 400); flush(); at(46.7, 51.6)
+		emit(shown())                                    -- the vermin are 250 yd off too: the radius is all that kept them
+	"#,
+		]
+		.join("\n"),
+	);
+	assert_eq!(out[0], json!([60, 180]), "60 s and the kill radius's 180 yd by default");
+	assert_eq!(out[1], json!("-2:2"), "Goldshire's flight master only: the vermin 250 yd off are past the 180 yd");
+	assert_eq!(out[2], json!("-2:2 2:1"), "both with the radius at 400 yd");
+}
+
+// Over its seconds a flight master waits. The seconds are the player's: a raised slider reaches one 107 s out of the
+// way (the line weighed again at once), and 0 sends the line off and keeps to the town the player rests in.
+#[test]
+fn the_flight_path_seconds_decide_how_far_out_of_the_way_a_flight_master_shows_4965() {
+	let out = run_fly(
+		&[
+			FLY_FAR_GUIDE,
+			r#"
+		Polestar.Set("behavior.whileHereFlightSeconds", 60); flush()
+		emit(stand(56.0, 52.0))                          -- 300 yd off on the way back from the wolves: 107 s out of the way
+		Polestar.Set("behavior.whileHereFlightSeconds", 180); flush(); at(56.0, 52.1)
+		emit(shown())                                    -- the slider raised: weighed again, it shows
+		Polestar.Set("behavior.whileHereFlightSeconds", 0); flush(); at(56.0, 52.0)
+		emit(shown())                                    -- 0: the line goes
+		emit(stand(46.7, 51.5))                          -- and no detour will do
+		emit(stand(49.6, 40.6))                          -- not even 17 yd from the flight master
+	"#,
+		]
+		.join("\n"),
+	);
+	assert_eq!(out[0], json!("none"), "107 s over the default's 60");
+	assert_eq!(out[1], json!("-2:2"), "180 s");
+	assert_eq!(out[2], json!("none"), "0 s");
+	assert_eq!(out[3], json!("none"), "0 s, 57 s out of the way");
+	assert_eq!(out[4], json!("none"), "0 s, at the flight master, out of town");
+}
+
+// The town rule, as a hand-in's: a flight master within HERE_TOWN (100) yd of a player resting in a town shows
+// whatever the detour costs, 0 s too; out of town the same 32 s out of the way is over 20 s and 0.
+#[test]
+fn a_flight_master_in_the_town_the_player_rests_in_shows_whatever_it_costs_4965() {
+	let out = run_fly(
+		&[
+			FLY_FAR_GUIDE,
+			r#"
+		-- 90 yd up the way to the wolves from the flight master: there and back, 32 s out of the way.
+		Polestar.Set("behavior.whileHereFlightSeconds", 0); flush()
+		w.resting = false; emit(stand(51.8, 43.6))
+		Polestar.Set("behavior.whileHereFlightSeconds", 20); flush()
+		emit(stand(51.8, 43.6))
+		Polestar.Set("behavior.whileHereFlightSeconds", 0); flush()
+		w.resting = true; emit(stand(51.8, 43.6))
+	"#,
+		]
+		.join("\n"),
+	);
+	assert_eq!(out[0], json!("none"), "0 s, out of town");
+	assert_eq!(out[1], json!("none"), "20 s, out of town: 32 s out of the way");
+	assert_eq!(out[2], json!("-2:2"), "0 s, in town: whatever it costs");
 }
 
 // #1795: Polestar knows a flight path only from a flight map (on Forever the world map's flight points mark none

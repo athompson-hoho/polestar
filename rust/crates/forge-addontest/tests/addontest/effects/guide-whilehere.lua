@@ -65,6 +65,9 @@ return {
 		end,
 		-- 10 yd from the flight master, far from the guide's own work: its line.
 		["behavior.whileHereFlights"] = function() return panel(30, 60.5) end,
+		-- 300 yd from the flight master, the wolves 600 yd on the far side of the player from it: 107 s out of the way, over the
+		-- 60 s of the default and within 180 s (walked up from far off: a line shown stays a while past its reach).
+		["behavior.whileHereFlightSeconds"] = { value = 180, probe = function() at(75.0, 80.0); return panel(40, 60) end },
 		-- The toast that says a suggestion while the window is hidden (UI/WhileHere.lua), shown afresh: still there
 		-- 10 s on.
 		["toasts.whilehere.seconds"] = function()

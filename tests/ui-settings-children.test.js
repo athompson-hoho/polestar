@@ -163,6 +163,7 @@ test('Alert for rares, While you\'re here, Show arrow, Plan travel routes and Mi
 	assert.deepEqual(out['rares.alerts'], ['rares.treasureAlerts', 'rares.cooldown', 'rares.toastSeconds', 'rares.combatAlerts',
 		'rares.sound', 'rares.soundKit']);
 	assert.deepEqual(out['behavior.whileHereTurnins'], ['behavior.whileHereTurninSeconds']);
+	assert.deepEqual(out['behavior.whileHereFlights'], ['behavior.whileHereFlightSeconds']);
 	assert.deepEqual(out['behavior.whileHereVendors'], ['behavior.whileHereSellSlots', 'behavior.whileHereRepairPercent']);
 	assert.deepEqual(out['nav.arrow'], ['nav.hideArrowWithGuide']);
 	assert.deepEqual(out['nav.travel'], ['nav.teleports', 'nav.detourCaption']);

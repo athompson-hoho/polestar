@@ -324,7 +324,14 @@ local BUILTIN = {
 		{ kind = "toggle", key = "behavior.whileHereFlights", label = L["Flight paths you pass"],
 			help = L["Also a friendly flight master near you whose flight path you haven't learned yet. Learning it ticks the guide's later step for it too."],
 			search = "flight path, flight master, taxi, learn, discover, getfp",
-			disabled = function() return not ns.Get("behavior.whileHere") end },
+			disabled = function() return not ns.Get("behavior.whileHere") end,
+			children = {
+				{ kind = "slider", key = "behavior.whileHereFlightSeconds", label = L["Flight paths: how far out of your way"], min = 0, max = 180, step = 10,
+					format = function(v) return L["%d s"]:format(v) end,
+					help = L["The seconds of extra walking a flight master may cost, to it and back on your way. One in the town you are in always shows; 0 keeps to those."],
+					search = "flight path distance, flight master detour, how far, out of the way, seconds, taxi, nearby flight paths",
+					disabled = function() return not (ns.Get("behavior.whileHere") and ns.Get("behavior.whileHereFlights")) end },
+			} },
 		-- 0.4.0's gathering spots (Engine Own.hereGather, Core/Gather.lua): off by default.
 		{ kind = "toggle", key = "behavior.whileHereGather", label = L["Gathering spots"], new = "0.4.0",
 			help = L["Also a spot near you where a herb, ore vein or fishing pool you can gather can spawn: one may be up there, or gathered already. With Find Herbs or Find Minerals on, the line says so; it says one is up when the Interact Key picks it."],

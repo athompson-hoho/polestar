@@ -2454,16 +2454,21 @@ Polestar.Engine.StepHiddenFor(step, who?) -> bool  -- no step of its own for who
   for the character's faction or neutral, and its class, that Nav does not
   know, once a flight map has opened on that continent for the character,
   `flags.taxiSeen`, below; on another, none: one not known there may have
-  been learnt before Polestar ran, #1795) within the
-  radius is a line of its own, kind "flight": "Learn the flight path at
+  been learnt before Polestar ran, #1795) within reach of its own is a
+  line of its own, kind "flight": "Learn the flight path at
   Thelsamar" (the node's name in the client's language before the comma),
   under it the later step whose `getfp` learns it ("Step 25"), else "Flight
   path"; a click leads the arrow there (the waypoint's step is `FLY_STEP`,
   -2, which no guide step has). One at a time, after the quest lines (it
   joins only while fewer than `HERE_SHOW` show), measured to the flight
-  master as an objective is (`HERE_RADIAL`: the radius, `HERE_CLEAR`, the
-  walk check), with the lines' dismiss, expiry and blocks; not while a timed
-  quest's clock runs. Candidates: `Own.hereFly` (`Own.hereFlyBuild`, with
+  master as a hand-in's NPC is, by its detour rather than the radius (#4965:
+  `Own.hereDetour`, at most `behavior.whileHereFlightSeconds`, 0 to 180, 60
+  by default, Options' "Flight paths: how far out of your way" under "Flight
+  paths you pass"; any detour within `HERE_TOWN` yards while the player rests
+  in a town; never past `Own.hereFar`, the yards that many seconds walk,
+  `HERE_FAR` at the least; the walk check, `Own.hereTurninOk`, and
+  `HERE_CLEAR` as a hand-in's), with the lines' dismiss, expiry and blocks;
+  not while a timed quest's clock runs. Candidates: `Own.hereFly` (`Own.hereFlyBuild`, with
   each build), each travel-data node's goal (at the node's own world point)
   and entry kept while the node is (`Own.hereFlyOf`, weak by node), so a
   dismiss holds across builds. Learning it (the flight map, "New flight path
