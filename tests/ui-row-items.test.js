@@ -53,8 +53,9 @@ function stub.qol.combat(on)
 end
 `;
 
-// Step 3 of the sample guide as a Use and a Collect goal of Gloomrise Toxin Samples (Ashenvale & Thousand Needles,
-// guides/forever/horde/07-ashenvale.guide: use 273015, collect 273001, quest 96241), and a kill to keep the arrow on.
+// Step 3 of the sample guide as the Toxin Extractor's Use goal and the Gloomrise Toxin Samples' Collect goal of
+// quest 96241 (Ashenvale & Thousand Needles, guides/forever/horde/07-ashenvale.guide: use 273015, collect 273001),
+// and a kill to keep the arrow on.
 const HELPERS = `
 local GF, RI, NT, q = Polestar.UI.GuideFrame, Polestar.UI.RowItems, Polestar.UI.NameTargets, stub.qol
 local F = PolestarGuideFrame
@@ -73,7 +74,7 @@ C_Container = {
 local step = uistub.guides[uistub.elwynn].steps[3]
 step.goals = {
 	{ t = "use", verb = "Use", subject = "Toxin Extractor", subjectKind = "item", item = USE, quest = 96241,
-		detail = "for Gloomrise Toxin Samples", progress = { cur = 0, max = 5 }, map = 1412, x = 33.6, y = 12.8, status = "active" },
+		progress = { cur = 0, max = 5 }, map = 1412, x = 33.6, y = 12.8, status = "active" },
 	{ t = "collect", verb = "Collect", subject = "Gloomrise Toxin Samples", subjectKind = "item", item = SAMPLE, quest = 96241,
 		progress = { cur = 0, max = 5 }, map = 1412, x = 33.6, y = 12.8, status = "active" },
 	{ t = "kill", verb = "Kill", subject = "Kobold Vermin", subjectKind = "npc", npc = 6, quest = 7, progress = { cur = 7, max = 10 },
@@ -270,4 +271,35 @@ test('with clickable names on, a Collect icon takes the click over the row\'s na
 		emit({ nt = nt ~= nil, above = nt and ub:GetFrameLevel() > nt:GetFrameLevel() and ub:GetFrameStrata() == nt:GetFrameStrata(),
 			inside = nt and ub.psLeft >= nt.psLeft and ub.psLeft + ub.psWidth <= nt.psLeft + nt.psWidth and ub.psWidth < nt.psWidth })`);
 	assert.deepEqual(out, { nt: true, above: true, inside: true });
+});
+
+// The Atlas layout (Polestar_Skins) restyles the same goal rows; compact mode is the same window with the step alone.
+test('under the Atlas layout and in compact mode the Use row still wears its item and its button sits over the icon', () => {
+	const out = runAddon({
+		stubs: ['stub_ui.lua', 'stub_qol.lua'],
+		before: BEFORE,
+		addons: [{ name: 'Polestar', files: ['Core/Core.xml', 'Theme/Theme.xml', 'UI/UI.xml', 'QoL/QoL.xml'] },
+			{ name: 'Polestar_Skins', files: ['Skins/Atlas/Atlas.lua', 'Layouts/Atlas/Atlas.lua'] }],
+		script: `uistub.install()\nstub.login()\n${HELPERS}
+		local function look(tag)
+			GF.Render(); GF.Layout(); settle()
+			local use = rowFor("Toxin Extractor")
+			local b = use and buttonFor(use)
+			local scale = use and use:GetEffectiveScale() / UIParent:GetEffectiveScale() or 1
+			emit({ tag = tag, layout = Polestar.Theme.LayoutId() or false, compact = Polestar.Get("ui.compact") and true or false, icon = use and use.Icon:GetTexture() or false, over = b ~= nil and b.psRegion == use.Icon,
+				item = b and b:GetAttribute("item") or false, at = b ~= nil and math.abs(b.psLeft - use.Icon:GetLeft() * scale) < 0.01 })
+		end
+		uistub.setGuide(uistub.elwynn, 3)
+		Polestar.Theme.SetLayout("atlas")
+		look("atlas")
+		Polestar.Set("ui.compact", true)
+		look("atlas compact")
+		Polestar.Theme.SetLayout()
+		look("compact")`,
+	}).emitted;
+	assert.deepEqual(out.map((o) => [o.tag, o.layout, o.compact]), [['atlas', 'atlas', false], ['atlas compact', 'atlas', true], ['compact', false, true]]);
+	for (const o of out) {
+		const { tag, layout, compact, ...rest } = o;
+		assert.deepEqual(rest, { icon: 'item273015', over: true, item: 'item:273015', at: true }, tag);
+	}
 });

@@ -133,8 +133,8 @@ fn focus_mode_on_the_quest_item_s_line_a_is_the_item_button_s_own_secure_click_y
 }
 
 // A Use line whose icon is its item's own secure button (UI/RowItems.lua, #4991): A is that button's click, through
-// the override binding; a Collect line's icon uses nothing, so A there points the arrow as on any line. Gloomrise
-// Toxin Samples' Use and Collect goals (guides/forever/horde/07-ashenvale.guide: use 273015, collect 273001).
+// the override binding; a Collect line's icon uses nothing, so A there points the arrow as on any line. Quest
+// 96241's Use and Collect goals (guides/forever/horde/07-ashenvale.guide: use 273015, collect 273001).
 #[test]
 fn focus_mode_on_a_use_line_a_is_its_item_icon_s_own_secure_click_not_on_a_collect_line() {
 	let out = run(r#"
