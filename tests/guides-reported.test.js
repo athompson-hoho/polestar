@@ -2961,6 +2961,19 @@ test('forever/reputation/timbermaw-hold.guide: the Blackmaw chain comes after Ne
 		assert.ok(at(list, `turnin ${pre}`, is('turnin', pre)) < at(list, `accept ${q}`, is('accept', q)), `${q} after ${pre} is handed in`);
 	}
 });
+// #5046: Kernda's hand-ins for the Deadwood and Winterfall Ritual Totems (8470, 8471) were `optional` goals alone in a
+// step held for a player on the quest, and a step of optional goals only is done as soon as it is reached, so a player
+// with the totem was never led to Kernda. The hand-in is a required goal, in a step that shows only for a player on
+// the quest at Neutral with the Timbermaw (below it Kernda is hostile and takes nothing, so no one is held there).
+for (const [guide, quest] of [['forever/horde/50-60/02-felwood.guide', 8470], ['forever/horde/50-60/05-eastern-plaguelands.guide', 8471]]) {
+	test(`${guide}: the player holding ${quest} is led to Kernda, below Neutral is not held (#5046)`, { skip }, () => {
+		const list = goals(guide);
+		const { goal, step } = list[at(list, `turnin ${quest}`, is('turnin', quest))];
+		assert.ok(!goal.optional, 'the hand-in is required');
+		assert.ok(holdsQuest(step, quest), `its step holds only a player with ${quest}`);
+		assert.ok((step.when || []).some((p) => p.k === 'rep' && !p.neg && p.faction === 576 && p.standing >= 4), 'and only from Neutral with the Timbermaw');
+	});
+}
 // #3974 follow-up: Scholomance (5533) needs level 55; the level model reached its accept on 04-western-plaguelands'
 // third Chillwind Camp stop at 54.93 in 21 of 28 Alliance runs (refused). A level 55 hold sits right before the
 // accept in the same step, after the stop's hand-ins, so no player is sent to Valorfist below 55.
