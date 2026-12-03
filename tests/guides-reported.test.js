@@ -18653,6 +18653,25 @@ test('forever/horde/50-60/02-felwood.guide: Sanath Lim-yo before Archmage Xylem 
 	assert.ok(before.some(({ goal }) => goal.t === 'goto' && Math.abs(goal.x - 28.1) < 0.2 && Math.abs(goal.y - 50.1) < 0.2), 'the step before the hand-in goes to Sanath Lim-yo at 28.1,50.1');
 });
 
+// #4996 (sobaborusu), #5152 (Feels), 0.4.4.2: from beside Sanath Lim-yo the arrow drew a walk up the cliff to Xylem,
+// which no one can walk. The way up is Sanath's Meeting with the Master (3503), handed in from his window with no
+// accept (classic-db: Method 0, its reward casts Teleport to Azshara Tower), repeatable, and open to anyone: A Meeting
+// with the Master (3381), the feather quest the data made it wait for, is gone on Forever (#2460). Every walk back up
+// to Xylem in the leveling guides hands it in at Sanath, in Xylem's step before his goal, so the arrow stays on Sanath
+// until the teleport. (The Mage's first trip up hands Sanath Magecraft, whose reward is the same teleport.)
+test('Archmage Xylem: Sanath Lim-yo\'s Meeting with the Master takes you up before each walk-back hand-in (#4996, #5152)', { skip }, () => {
+	for (const [guide, q] of [['forever/horde/50-60/02-felwood.guide', 3561], ['forever/alliance/50-60/01-burning-steppes.guide', 8251], ['forever/alliance/50-60/01-burning-steppes.guide', 8252]]) {
+		const list = goals(guide);
+		const xi = at(list, `turnin ${q}`, is('turnin', q));
+		const meet = list.findIndex((e, i) => i < xi && e.s === list[xi].s && is('turnin', 3503)(e.goal));
+		assert.ok(meet >= 0, `${guide}: Meeting with the Master is handed in at Sanath before turnin ${q}, in its step`);
+		const { goal } = list[meet];
+		assert.equal(goal.direct, true, `${guide}: handed in from Sanath's window, never accepted`);
+		assert.equal(goal.npc, 8395, `${guide}: at Sanath Lim-yo`);
+		assert.ok(![].concat(goal.pre || [], goal.preAll || [], goal.parent || []).includes(3381), `${guide}: it does not wait for A Meeting with the Master (3381), gone on Forever`);
+	}
+});
+
 // #3212 (Hillsbrad, 0.4.1): Beren's Peril (516) was handed in on the Sepulcher stop whether or not its Ravenclaw kills,
 // in the Stonetalon guide, were done. The hand-in has its own step that shows only once the quest is complete.
 test('forever/horde/06-hillsbrad-foothills.guide: Beren\'s Peril is handed in only when complete (#3212)', { skip }, () => {

@@ -16995,6 +16995,84 @@
 			"issue": 3275
 		},
 		{
+			"id": "sanath-meeting-with-the-master-3561",
+			"faction": "Horde",
+			"at": {
+				"quest": 3561,
+				"goal": "turnin",
+				"guide": "forever/horde/50-60/02-felwood"
+			},
+			"rows": {
+				"before": [
+					"turnin 3503 direct -- Sanath Lim-yo, at the foot of the cliff: handing it in teleports you up to Xylem's tower"
+				]
+			},
+			"note": "#4996: the way up to Archmage Xylem is Sanath Lim-yo's Meeting with the Master (3503), handed in from his window with no accept; it teleports you to the top of the tower, and no walk gets there. The step went to Sanath and said he teleports you, but never named the quest, and from beside him the arrow drew a walk up to Xylem (#5152). The hand-in at Sanath is the step's first row, before Xylem's: the arrow stays on Sanath until the teleport.",
+			"source": [
+				{
+					"kind": "in-game-check",
+					"ref": "#4996: sobaborusu, a level 55 Orc Hunter on this step, took Sanath's blue-marked Meeting with the Master to go up; walking does not reach Xylem"
+				},
+				{
+					"kind": "cmangos",
+					"ref": "classic-db quest_template 3503: Method 0 (no accept), RewSpellCast 12510 (Teleport to Azshara Tower)"
+				}
+			],
+			"issue": 4996
+		},
+		{
+			"id": "sanath-meeting-with-the-master-8251",
+			"faction": "Alliance",
+			"at": {
+				"quest": 8251,
+				"goal": "turnin",
+				"guide": "forever/alliance/50-60/01-burning-steppes"
+			},
+			"rows": {
+				"before": [
+					"turnin 3503 direct -- Sanath Lim-yo, at the foot of the cliff: handing it in teleports you up to Xylem's tower"
+				]
+			},
+			"note": "#4996: as on the Horde's Felwood guide, the Mages' walks back up to Archmage Xylem go through Sanath Lim-yo's Meeting with the Master (3503), handed in from his window; it teleports you to the top of the tower. Magecraft's hand-in (8250) teleports you the first time; this is the trip back with the Glittering Dust.",
+			"source": [
+				{
+					"kind": "in-game-check",
+					"ref": "#4996: the way up to Xylem is Sanath's blue-marked Meeting with the Master"
+				},
+				{
+					"kind": "cmangos",
+					"ref": "classic-db quest_template 3503: Method 0 (no accept), RewSpellCast 12510 (Teleport to Azshara Tower); 8250: RewSpellCast 12509 (Teleport to Azshara Tower)"
+				}
+			],
+			"issue": 4996
+		},
+		{
+			"id": "sanath-meeting-with-the-master-8252",
+			"faction": "Alliance",
+			"at": {
+				"quest": 8252,
+				"goal": "turnin",
+				"guide": "forever/alliance/50-60/01-burning-steppes"
+			},
+			"rows": {
+				"before": [
+					"turnin 3503 direct -- Sanath Lim-yo, at the foot of the cliff: handing it in teleports you up to Xylem's tower"
+				]
+			},
+			"note": "#4996: the Mages' third trip up to Archmage Xylem, with the Enchanted Coral, goes through Sanath Lim-yo's Meeting with the Master (3503) as the second does (sanath-meeting-with-the-master-8251).",
+			"source": [
+				{
+					"kind": "in-game-check",
+					"ref": "#4996: the way up to Xylem is Sanath's blue-marked Meeting with the Master"
+				},
+				{
+					"kind": "cmangos",
+					"ref": "classic-db quest_template 3503: Method 0 (no accept), RewSpellCast 12510 (Teleport to Azshara Tower)"
+				}
+			],
+			"issue": 4996
+		},
+		{
 			"id": "berens-peril-handin-when-complete-3212",
 			"faction": "Horde",
 			"at": {
