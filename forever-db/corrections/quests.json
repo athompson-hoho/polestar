@@ -1888,6 +1888,24 @@
 		],
 		"note": "Did You Lose This?: Trenton Lighthammer finishes his work while the player waits by him; nothing is killed."
 	},
+	"3503": {
+		"set": {
+			"pre": [],
+			"preAny": [],
+			"direct": true
+		},
+		"source": [
+			{
+				"kind": "cmangos",
+				"ref": "classic-db quest_template 3503: Method 0 (no accept), SpecialFlags 1 (repeatable), PrevQuestId 0, RewSpellCast 12510 (Teleport to Azshara Tower); the table has no row for A Meeting with the Master (3381)"
+			},
+			{
+				"kind": "in-game-check",
+				"ref": "#4996: sobaborusu, a level 55 Orc Hunter, went up to Archmage Xylem through Sanath Lim-yo's blue-marked Meeting with the Master; #2460: A Meeting with the Master (3381) is gone on Forever and nobody hands Sanath feathers"
+			}
+		],
+		"note": "Meeting with the Master is Sanath Lim-yo's way up to Archmage Xylem's tower: his window opens straight on the hand-in, the quest never enters the log, and handing it in teleports you to the top. It can be done again on every trip. It does not wait for A Meeting with the Master (3381), the feather quest that is gone on Forever (#2460); the merged data (pfQuest) still made it follow 3381, which no player can hand in. Issue #4996."
+	},
 	"3505": {
 		"set": {
 			"pre": [],
