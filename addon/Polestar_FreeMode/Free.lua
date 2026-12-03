@@ -372,7 +372,8 @@ end
 -- Zone hints: the zone with the most quests this character can take now,
 -- worked out over a few frames once per level (Codex quests: its side,
 -- race, class, a level from just above grey to HINT_ABOVE above, the
--- prerequisites done, not done or held, a giver with a spawn), and the hub:
+-- prerequisites done, not done or held, seen on Forever, a giver with a
+-- spawn), and the hub:
 -- the giver with the most others within HUB_YARDS.
 ---------------------------------------------------------------------------
 
@@ -418,6 +419,9 @@ end
 
 local function takeable(q, p, grey)
 	if type(q) ~= "table" or not q.level then return false end
+	-- No recording has shown it on Forever (the Nightmare Incursion missions):
+	-- its giver may not be in the game, so no one is sent there (#5061).
+	if q.unseen then return false end
 	if q.level <= grey or q.level > p.level + HINT_ABOVE then return false end
 	if Lookup.QuestBlock(q, p) then return false end
 	local K = ns.Compat

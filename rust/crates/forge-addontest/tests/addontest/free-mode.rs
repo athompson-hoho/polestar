@@ -23,7 +23,7 @@
 
 use forge_addontest::codex::{fixture, write_codex_pack, CodexOpts, CodexPack};
 use forge_addontest::{emitted, text, truthy, Addon, RunAddon};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 thread_local! {
 	static PACK: CodexPack = write_codex_pack(&fixture("free-mode.json"), &CodexOpts::default());
@@ -310,6 +310,43 @@ emit({ title = v.title, note = v.note, map = wp and wp.map, x = wp and wp.x, y =
 	assert_eq!(out[0]["x"], 60);
 	assert_eq!(out[0]["y"], 40);
 	assert_eq!(text(&out[0]["note"]), "4 quests for your level, 3 of them here.");
+}
+
+// #5061: a quest no recording has shown on Forever (the Codex's unseen: the Nightmare Incursion missions) never
+// sends the player to its giver, who may not be in the game. Lookup still lists it.
+#[test]
+fn the_zone_hint_leaves_out_quests_not_seen_on_forever() {
+	// As above, with Merrow Fields' three at Scout Merrow's camp unseen: Hunter Vann's is the one left.
+	let mut codex = fixture("free-mode.json");
+	for q in ["7101", "7102", "7103"] {
+		codex["quests"][q]["unseen"] = json!(true);
+	}
+	let pack = write_codex_pack(&codex, &CodexOpts::default());
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		before: format!(
+			"{}\nlocal w = stub.world\n{}\nw.level, w.race, w.raceName, w.faction = 20, \"Human\", \"Human\", \"Alliance\"\nw.class, w.className = \"WARRIOR\", \"Warrior\"\nw.moveTo(9001, 10, 90)\nw.complete({{ 7001, 7002, 7003, 7004, 7005, 7106, 7110 }})",
+			pack.stub_lua,
+			maps()
+		),
+		addons: vec![Addon::files("Polestar", CORE)],
+		login: true,
+		script: format!(
+			r#"{HELPERS}
+assert(F.Start())
+stub.advance(2)
+local v = E.GetStepView(1)
+local wp = E.GetWaypoint()
+emit({{ title = v.title, note = v.note, x = wp and wp.x, y = wp and wp.y }})
+"#
+		),
+		..Default::default()
+	});
+	assert_eq!(text(&out[0]["title"]), "Quests for your level");
+	assert_eq!(text(&out[0]["note"]), "1 quest for your level: Hunter Vann gives it.");
+	assert_eq!(out[0]["x"], 20);
+	assert_eq!(out[0]["y"], 80);
+	drop(pack);
 }
 
 #[test]

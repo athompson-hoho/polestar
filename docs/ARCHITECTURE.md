@@ -9248,7 +9248,8 @@ Polestar.FreeOrder.Sort(rows, rule, pin, last, dist) ; .Why(rows, rule, pin) ; .
   walk's minutes / 5, zones on the player's continent first) the character can
   take now (side, race, class,
   profession, a level above grey and at most 3 above the player, prerequisites
-  done, not done or held, a giver of its side with a spawn; scanned 300 Codex
+  done, not done or held, seen on Forever (not the Codex's `unseen`, #5061),
+  a giver of its side with a spawn; scanned 300 Codex
   quests a frame, once per level), the hub the giver with the most others
   within 150 yd. None while the player stands within 150 yd of such a hub.
 - **Plans.** A plan reads the held quests, each one's ready state and finished
