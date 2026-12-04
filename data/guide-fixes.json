@@ -14568,6 +14568,28 @@
 			"issue": 2561
 		},
 		{
+			"id": "5328-gaeriyan-videre-elixir-alliance",
+			"faction": "Alliance",
+			"at": {
+				"quest": 3912,
+				"goal": "turnin",
+				"guide": "forever/alliance/50-60/03-winterspring"
+			},
+			"when": "turnedin 3909",
+			"note": "A player who never handed The Videre Elixir (3909) to Donova cannot have Meet at the Grave (3912), yet the Gaeriyan step's `use 11243` held the route in Tanaris. The step shows only with 3909 handed in. Not `when onquest 3912`: the same step goes on to A Grave Situation (3913), its gravestone and Linken's Sword (3914), and would drop at the hand-in to Gaeriyan. Not `when has 11243`: drinking the elixir would drop the step.",
+			"source": [
+				{
+					"kind": "client",
+					"ref": "forever-db: Meet at the Grave (3912) comes after The Videre Elixir (3909), whose objective is the Videre Elixir (11243)"
+				},
+				{
+					"kind": "in-game-check",
+					"ref": "#5328"
+				}
+			],
+			"issue": 5328
+		},
+		{
 			"id": "2561-sweep-gaeriyan-videre-elixir",
 			"faction": "Horde",
 			"at": {

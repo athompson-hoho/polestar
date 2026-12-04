@@ -2926,6 +2926,23 @@ test('forever/horde/50-60/06-silithus.guide: Gaeriyan waits for Meet at the Grav
 	const when = st.when || [];
 	assert.ok(when.some((p) => p.k === 'onquest' && !p.neg && [].concat(p.q).includes(3912)), 'only with Meet at the Grave in the log');
 });
+test('forever/alliance/50-60/03-winterspring.guide: Gaeriyan waits for the Videre Elixir, and Linken\'s chain stays past the hand-in (#5328, #5142)', { skip }, () => {
+	// A player who never handed The Videre Elixir (3909) to Donova has no Meet at the Grave (3912), yet the Gaeriyan
+	// step's `use 11243` held the route. Past Gaeriyan, 3912 leaves the log while the gravestone (3913) and Linken's
+	// Sword (3914) are still to do, so a gate on 3912 in the log alone would drop them. Not `when has 11243` either.
+	const { steps } = compiled('forever/alliance/50-60/03-winterspring.guide');
+	const asks = (st, k, q) => (st.when || []).some((p) => p.k === k && !p.neg && [].concat(p.q).includes(q));
+	const drinks = steps.filter((st) => st.goals.some((g) => g.t === 'use' && g.item === 11243));
+	assert.ok(drinks.length, 'the elixir is drunk in Gadgetzan');
+	for (const st of drinks) {
+		assert.ok(asks(st, 'turnedin', 3909) || asks(st, 'onquest', 3912) || asks(st, 'turnedin', 3912), `"${st.title}" does not hold a player without Meet at the Grave`);
+		assert.ok(!(st.when || []).some((p) => p.k === 'has' && p.item === 11243), `"${st.title}" stays once the elixir is drunk`);
+	}
+	for (const [t, q] of [['accept', 3913], ['turnin', 3913], ['accept', 3914], ['turnin', 3914]]) {
+		const open = steps.some((st) => st.goals.some(is(t, q)) && !asks(st, 'onquest', 3912));
+		assert.ok(open, `${t} ${q} is still there once Meet at the Grave is handed in`);
+	}
+});
 // The Archivist (5251) has two lines, both in Stratholme: kill Archivist Galford and burn the Scarlet Archive
 // (players' recordings list "monster x1 slain; object x1 Archive Burned" at the accept). The guide worked only the
 // kill, so its window went from Galford to the hand-in with the archive still to burn (lint `handin-unworked`).
